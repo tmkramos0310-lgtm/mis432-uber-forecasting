@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Uber Demand Forecasting · MIS 432 · WWU</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Barlow+Condensed:wght@300;400;600;700;800&family=Barlow:wght@300;400;500&display=swap');
+
+  :root {
+    --black:   #000000;
+    --cyan:    #1fbad6;
+    --cyan-dim: #0e8fa3;
+    --cyan-glow: rgba(31,186,214,0.15);
+    --white:   #ffffff;
+    --gray:    #a0a8b0;
+    --gray-dim: #3a3f45;
+    --panel:   #0d0f11;
+    --panel2:  #111518;
+    --border:  rgba(31,186,214,0.2);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--black);
+    color: var(--white);
+    font-family: 'Barlow', sans-serif;
+    font-weight: 300;
+    line-height: 1.7;
+    font-size: 16px;
+    overflow-x: hidden;
+  }
+
+  /* ── SCAN LINES TEXTURE ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.03) 2px,
+      rgba(0,0,0,0.03) 4px
+    );
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* ── NAV ── */
+  nav {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(0,0,0,0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 2.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 52px;
+  }
+
+  .nav-brand {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.72rem;
+    font-weight: 400;
+    color: var(--cyan);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .nav-links {
+    display: flex;
+    gap: 2rem;
+    list-style: none;
+  }
+
+  .nav-links a {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--gray);
+    text-decoration: none;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    transition: color 0.2s;
+  }
+
+  .nav-links a:hover { color: var(--cyan); }
+
+  /* ── HERO ── */
+  .hero {
+    min-height: 88vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 6rem 2.5rem 4rem;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .hero::before {
+    content: '';
+    position: absolute;
+    top: -200px;
+    right: -300px;
+    width: 800px;
+    height: 800px;
+    background: radial-gradient(circle, rgba(31,186,214,0.07) 0%, transparent 65%);
+    pointer-events: none;
+  }
+
+  .hero-eyebrow {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--cyan);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+  }
+
+  .hero-eyebrow::before {
+    content: '';
+    display: inline-block;
+    width: 32px;
+    height: 1px;
+    background: var(--cyan);
+  }
+
+  .hero-title {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: clamp(3.2rem, 7vw, 6.5rem);
+    font-weight: 800;
+    line-height: 0.95;
+    letter-spacing: -0.01em;
+    text-transform: uppercase;
+    max-width: 900px;
+    margin-bottom: 2rem;
+  }
+
+  .hero-title .accent { color: var(--cyan); }
+
+  .hero-sub {
+    font-size: 1.05rem;
+    color: var(--gray);
+    max-width: 520px;
+    line-height: 1.65;
+    margin-bottom: 3rem;
+  }
+
+  .hero-meta {
+    display: flex;
+    gap: 2.5rem;
+    flex-wrap: wrap;
+  }
+
+  .hero-meta-item {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+
+  .hero-meta-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.6rem;
+    color: var(--cyan-dim);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .hero-meta-value {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 1.05rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+
+  /* ── SECTION WRAPPER ── */
+  .section {
+    padding: 5rem 2.5rem;
+    max-width: 900px;
+    margin: 0 auto;
+    position: relative;
+  }
+
+  .section-full {
+    padding: 5rem 2.5rem;
+    border-top: 1px solid var(--border);
+    position: relative;
+  }
+
+  .section-inner {
+    max-width: 900px;
+    margin: 0 auto;
+  }
+
+  /* ── SECTION HEADERS ── */
+  .section-num {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--cyan);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 0.5rem;
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+  }
+
+  .section-num::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+    max-width: 60px;
+  }
+
+  h2 {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: clamp(1.9rem, 3.5vw, 2.8rem);
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+    margin-bottom: 1.8rem;
+  }
+
+  p {
+    color: #d0d6db;
+    margin-bottom: 1.2rem;
+    font-size: 1rem;
+    line-height: 1.75;
+  }
+
+  /* ── PLACEHOLDER BLOCKS ── */
+  .placeholder {
+    background: var(--panel);
+    border: 1.5px dashed var(--cyan-dim);
+    border-radius: 4px;
+    padding: 2.2rem 2rem;
+    margin: 2rem 0;
+    position: relative;
+  }
+
+  .placeholder::before {
+    content: '▼ PASTE YOUR CONTENT HERE';
+    display: block;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.62rem;
+    color: var(--cyan);
+    letter-spacing: 0.14em;
+    margin-bottom: 1rem;
+    opacity: 0.8;
+  }
+
+  .placeholder-inner {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.8rem;
+    color: var(--cyan-dim);
+    line-height: 1.7;
+    padding: 1rem 1.2rem;
+    background: rgba(31,186,214,0.04);
+    border-left: 3px solid var(--cyan-dim);
+    border-radius: 2px;
+  }
+
+  /* Chart placeholder */
+  .chart-placeholder {
+    background: var(--panel);
+    border: 1.5px dashed var(--cyan-dim);
+    border-radius: 4px;
+    padding: 0;
+    margin: 2rem 0;
+    overflow: hidden;
+  }
+
+  .chart-placeholder-header {
+    background: var(--panel2);
+    border-bottom: 1px solid var(--border);
+    padding: 0.75rem 1.2rem;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+
+  .chart-placeholder-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--cyan-dim);
+    opacity: 0.5;
+  }
+
+  .chart-placeholder-title {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.62rem;
+    color: var(--cyan);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .chart-placeholder-body {
+    padding: 3rem 2rem;
+    text-align: center;
+  }
+
+  .chart-icon {
+    font-size: 2.5rem;
+    margin-bottom: 1rem;
+    opacity: 0.4;
+  }
+
+  .chart-placeholder-body p {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--cyan-dim);
+    margin: 0;
+    line-height: 1.6;
+  }
+
+  /* ── MEMO BLOCK ── */
+  .memo-block {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+    margin: 2rem 0;
+  }
+
+  .memo-header {
+    background: var(--cyan);
+    padding: 0.75rem 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+  }
+
+  .memo-header-text {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--black);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .memo-body {
+    padding: 2rem 2rem;
+  }
+
+  .memo-placeholder {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--cyan-dim);
+    line-height: 1.8;
+    padding: 1.2rem;
+    background: rgba(31,186,214,0.04);
+    border-left: 3px solid var(--cyan-dim);
+    border-radius: 2px;
+    white-space: pre-wrap;
+  }
+
+  /* ── STAT CARDS ── */
+  .stat-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+    margin: 2.5rem 0;
+  }
+
+  .stat-card {
+    background: var(--panel);
+    padding: 1.6rem 1.5rem;
+  }
+
+  .stat-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.6rem;
+    color: var(--cyan);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 0.5rem;
+  }
+
+  .stat-value {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--white);
+    line-height: 1;
+    margin-bottom: 0.3rem;
+  }
+
+  .stat-desc {
+    font-size: 0.78rem;
+    color: var(--gray);
+    line-height: 1.4;
+  }
+
+  /* ── CALLOUT ── */
+  .callout {
+    background: var(--panel2);
+    border-left: 3px solid var(--cyan);
+    padding: 1.4rem 1.6rem;
+    margin: 2rem 0;
+    border-radius: 0 4px 4px 0;
+  }
+
+  .callout p {
+    margin: 0;
+    font-size: 0.95rem;
+    color: #cdd3d8;
+    font-style: italic;
+  }
+
+  /* ── WARNING CALLOUT ── */
+  .callout-warn {
+    background: rgba(220, 80, 60, 0.07);
+    border-left: 3px solid #dc503c;
+    padding: 1.4rem 1.6rem;
+    margin: 2rem 0;
+    border-radius: 0 4px 4px 0;
+  }
+
+  .callout-warn p {
+    margin: 0;
+    font-size: 0.95rem;
+    color: #cdd3d8;
+  }
+
+  /* ── TAG PILLS ── */
+  .tag-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 1.5rem 0;
+  }
+
+  .tag {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.62rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 0.3rem 0.8rem;
+    border-radius: 2px;
+    border: 1px solid var(--cyan-dim);
+    color: var(--cyan);
+    background: rgba(31,186,214,0.06);
+  }
+
+  /* ── SECTION 5/6 DARK PANELS ── */
+  .dark-panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 2rem 2rem;
+    margin: 2rem 0;
+  }
+
+  .dark-panel-title {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--cyan);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    margin-bottom: 0.8rem;
+  }
+
+  /* ── FOOTER ── */
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 2.5rem 2.5rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: gap;
+    gap: 1rem;
+  }
+
+  .footer-left {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--gray-dim);
+    letter-spacing: 0.06em;
+  }
+
+  .footer-right {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--cyan-dim);
+    letter-spacing: 0.06em;
+  }
+
+  /* ── DIVIDER ── */
+  .divider {
+    width: 40px;
+    height: 2px;
+    background: var(--cyan);
+    margin: 1.5rem 0 2rem;
+  }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 640px) {
+    nav { padding: 0 1.2rem; }
+    .nav-links { display: none; }
+    .hero { padding: 4rem 1.2rem 3rem; }
+    .section { padding: 3.5rem 1.2rem; }
+    .section-full { padding: 3.5rem 1.2rem; }
+    .hero-meta { gap: 1.5rem; }
+  }
+
+  /* ── FADE-IN ANIMATION ── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(22px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .hero-eyebrow { animation: fadeUp 0.5s ease both; }
+  .hero-title   { animation: fadeUp 0.5s 0.1s ease both; }
+  .hero-sub     { animation: fadeUp 0.5s 0.2s ease both; }
+  .hero-meta    { animation: fadeUp 0.5s 0.3s ease both; }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<!-- NAV                                                      -->
+<!-- ═══════════════════════════════════════════════════════ -->
+<nav>
+  <div class="nav-brand">MIS 432 &nbsp;·&nbsp; AI in Business &nbsp;·&nbsp; Western Washington University</div>
+  <ul class="nav-links">
+    <li><a href="#problem">Problem</a></li>
+    <li><a href="#model">Model</a></li>
+    <li><a href="#prediction">Prediction</a></li>
+    <li><a href="#stress">Stress Test</a></li>
+    <li><a href="#algorithm">Algorithm</a></li>
+    <li><a href="#drift">Model Drift</a></li>
+    <li><a href="#reflection">Analysis</a></li>
+  </ul>
+</nav>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<!-- HERO                                                     -->
+<!-- ═══════════════════════════════════════════════════════ -->
+<header class="hero">
+  <div class="hero-eyebrow">Lab Project · Demand Forecasting</div>
+  <h1 class="hero-title">
+    How Uber<br>
+    <span class="accent">Predicts</span><br>
+    the City
+  </h1>
+  <p class="hero-sub">
+    A full-stack forecasting pipeline built from scratch — simulation, feature engineering,
+    backtesting, and operational decision-making — applied to a real Friday night in Bellingham, WA.
+  </p>
+  <div class="hero-meta">
+    <div class="hero-meta-item">
+      <span class="hero-meta-label">Course</span>
+      <span class="hero-meta-value">MIS 432</span>
+    </div>
+    <div class="hero-meta-item">
+      <span class="hero-meta-label">University</span>
+      <span class="hero-meta-value">Western Washington</span>
+    </div>
+    <div class="hero-meta-item">
+      <span class="hero-meta-label">Dataset</span>
+      <span class="hero-meta-value">104 Weeks · WWU Campus</span>
+    </div>
+    <div class="hero-meta-item">
+      <span class="hero-meta-label">Model</span>
+      <span class="hero-meta-value">Linear Regression</span>
+    </div>
+  </div>
+</header>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<!-- SECTION 1 — THE BUSINESS PROBLEM                        -->
+<!-- ═══════════════════════════════════════════════════════ -->
+<div class="section-full" id="problem">
+  <div class="section-inner">
+    <div class="section-num">01 &nbsp; The Business Problem</div>
+    <h2>Why Forecasting Is<br>Uber's Whole Game</h2>
+    <div class="divider"></div>
+
+    <p>
+      Uber's product isn't a car — it's a promise. When you open the app and tap "request," Uber has
+      roughly 8 seconds to match you with a driver before you close it and call a cab. That promise
+      only holds if drivers are already nearby, which means Uber must know where riders will appear
+      <em>before they appear</em> — not after the surge alert fires and the complaints flood in. Every
+      night in every city, Uber's forecasting models ingest historical trip patterns, local events,
+      weather, and dozens of other signals to predict demand at the neighborhood level, hour by hour.
+      Get it right and riders wait 3 minutes, drivers earn steady income, and Uber clips its commission
+      on thousands of smooth transactions. Get it wrong — understaffed on a sold-out concert night,
+      for instance — and riders wait 25 minutes, pay 2.8× surge, and screenshot the bill to post on
+      social media. Demand forecasting isn't a back-office analytics project at Uber. It <em>is</em>
+      the product.
+    </p>
+
+    <div class="tag-row">
+      <span class="tag">Time Series</span>
+      <span class="tag">Demand Forecasting</span>
+      <span class="tag">Driver Supply</span>
+      <span class="tag">Surge Pricing</span>
+      <span class="tag">Operations Research</span>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<!-- SECTION 2 — THE DATA AND THE MODEL                      -->
+<!-- ═══════════════════════════════════════════════════════ -->
+<div class="section-full" id="model">
+  <div class="section-inner">
+    <div class="section-num">02 &nbsp; The Data &amp; The Model</div>
+    <h2>Two Years of<br>Friday Nights</h2>
+    <div class="divider"></div>
+
+    <p>
+      I started by constructing two years of historical Friday night trip data near WWU's campus in
+      Bellingham — 104 consecutive weeks — and encoding the real-world forces that drive rideshare demand
+      into numeric features the model could actually learn from. The dataset captures a gradual market
+      growth trend (Uber expanding in Bellingham), summer tourism peaks, the sharp student-activity premium
+      during WWU's academic year, the late-December dead zone when campus empties for winter break, and
+      the New Year's Eve outlier that dwarfs every other Friday by a wide margin. With those patterns
+      represented as four clean features, I trained a linear regression model on the first 78 weeks and
+      held out the final 26 as a blind test — a six-month "exam" the model never studied for.
+    </p>
+
+    <!-- BACKTEST CHART — PASTE YOUR IMAGE HERE -->
+    <div class="chart-placeholder">
+      <div class="chart-placeholder-header">
+        <div class="chart-placeholder-dot"></div>
+        <div class="chart-placeholder-dot"></div>
+        <div class="chart-placeholder-title">Backtest Chart &nbsp;·&nbsp; Paste your image below</div>
+      </div>
+      <div class="chart-placeholder-body">
+        <div class="chart-icon">📊</div>
+        <p>
+          Replace this block with an &lt;img&gt; tag pointing to your exported backtest chart.<br>
+          Example: &lt;img src="backtest_chart.png" style="width:100%;border-radius:2px;" alt="Backtest results"&gt;
+        </p>
+      </div>
+    </div>
+
+    <!-- CHART DESCRIPTION PLACEHOLDER -->
+    <div class="placeholder">
+      <div class="placeholder-inner">
+        [PASTE YOUR BACKTEST CHART DESCRIPTION HERE — 2–3 sentences describing
+where the model tracked reality and where it diverged. For example:
+"The model tracked the overall trend closely through weeks 79–95,
+correctly capturing the back-to-school demand bump in September.
+It underestimated demand in weeks 100–102 (late November), likely
+because those weeks coincide with the end-of-quarter crunch when
+students stay on campus later than the seasonal pattern predicts."]
+      </div>
+    </div>
+
+    <div class="callout">
+      <p>
+        The dashed line is what the model predicted. The solid line is what actually happened.
+        The gap between them is the model's error — and the honest measure of how much to trust it.
+      </p>
+    </div>
+
+    <!-- PIPELINE STATS -->
+    <div class="stat-row">
+      <div class="stat-card">
+        <div class="stat-label">Training Window</div>
+        <div class="stat-value">78</div>
+        <div class="stat-desc">Weeks of historical data the model learned from (~18 months)</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Test Window</div>
+        <div class="stat-value">26</div>
+        <div class="stat-desc">Blind holdout weeks used to grade the model honestly</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Features</div>
+        <div class="stat-value">4</div>
+        <div class="stat-desc">week_num · is_summer · is_nye · is_school_year</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Model</div>
+        <div class="stat-value">OLS</div>
+        <div class="stat-desc">Ordinary least-squares linear regression — interpretable by design</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<!-- SECTION 3 — THE CONCERT NIGHT PREDICTION                -->
+<!-- ═══════════════════════════════════════════════════════ -->
+<div class="section-full" id="prediction">
+  <div class="section-inner">
+    <div class="section-num">03 &nbsp; The Concert Night Prediction</div>
+    <h2>Death Cab. Sleater-Kinney.<br>ODESZA. 10&nbsp;PM.</h2>
+    <div class="divider"></div>
+
+    <p>
+      Here is the actual operations recommendation the model produced for the Death Cab for Cutie,
+      Sleater-Kinney, and ODESZA homecoming concert at WWU.
+    </p>
+
+    <!-- OPS MEMO PLACEHOLDER -->
+    <div class="memo-block">
+      <div class="memo-header">
+        <div class="memo-header-text">Operations Memo &nbsp;·&nbsp; Uber Bellingham / WWU Zone</div>
+      </div>
+      <div class="memo-body">
+        <div class="memo-placeholder">[PASTE YOUR CONCERT NIGHT MEMO HERE — copy the exact text your Step 3 code printed.
+
+The memo begins:
+╔══════════════════════════════════════════════════════════════╗
+║          UBER BELLINGHAM — OPERATIONS MEMO                   ║
+...
+
+Paste everything through the closing ╚══╝ line.]</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<!-- SECTION 4 — STRESS-TESTING THE FORECAST                 -->
+<!-- ═══════════════════════════════════════════════════════ -->
+<div class="section-full" id="stress">
+  <div class="section-inner">
+    <div class="section-num">04 &nbsp; Stress-Testing the Forecast</div>
+    <h2>Before Sending<br>the Memo</h2>
+    <div class="divider"></div>
+
+    <p>
+      Before sending that memo, I stress-tested the key assumptions to understand how fragile the
+      recommendation was.
+    </p>
+
+    <!-- STRESS TEST RESULT PLACEHOLDER -->
+    <div class="placeholder">
+      <div class="placeholder-inner">
+        [PASTE YOUR STRESS TEST RESULT HERE — the flip row from your sensitivity table
+and the conclusion paragraph your code printed.
+
+For example:
+"The recommendation flips from YES-SURGE to NO-SURGE when the assumed
+trips-per-driver-per-hour rises above 4.1. At that throughput, 25 baseline
+drivers can absorb predicted demand without surge activation.
+Conclusion: the surge call is moderately sensitive to driver efficiency —
+if the post-concert rides are short (campus to downtown, ~6 min), throughput
+will likely exceed 4, making surge unnecessary. If rides fan out across
+Bellingham (campus to Fairhaven, Barkley, the airport), throughput drops
+to ~2.5 and surge is strongly warranted."]
+      </div>
+    </div>
+
+    <p>
+      Stress-testing is what separates an analyst from a model operator. A model gives you a number;
+      stress-testing tells you which assumptions that number is built on and how much pressure those
+      assumptions can absorb before the recommendation changes. In practice, a real Uber analyst would
+      run this sensitivity sweep before every major event forecast — because the cost of a wrong surge
+      call (either direction) is always higher than the cost of the extra ten minutes it takes to
+      check the math.
+    </p>
+
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<!-- SECTION 5 — WHEN THE ALGORITHM DECIDES                  -->
+<!-- ═══════════════════════════════════════════════════════ -->
+<div class="section-full" id="algorithm">
+  <div class="section-inner">
+    <div class="section-num">05 &nbsp; When the Algorithm Decides</div>
+    <h2>The Prediction–<br>Decision Gap</h2>
+    <div class="divider"></div>
+
+    <div class="dark-panel">
+      <div class="dark-panel-title">How Surge Actually Works</div>
+      <p style="margin:0; color:#cdd3d8; font-size:0.95rem; line-height:1.75;">
+        In Uber's production system, the forecast number doesn't go to a human manager who reads a memo
+        and makes a call. It feeds directly into a pricing algorithm that sets the surge multiplier —
+        1.5×, 2.1×, 3.4× — with no human review between the model's output and the price a rider sees
+        on their screen. When the model is right, this is elegant: surge fires precisely when demand
+        outstrips supply, pulls drivers toward the hotspot, and clears the queue in minutes. When the
+        model is wrong — say, an earthquake has just struck downtown and thousands of people are
+        simultaneously trying to evacuate — surge can spike to 8× or 9× on the exact night when
+        variable pricing is most ethically indefensible, because the algorithm has no way to
+        distinguish a concert crowd from a crisis.
+      </p>
+    </div>
+
+    <div class="callout-warn">
+      <p>
+        <strong style="color:#e07060;">The forecast is not the decision.</strong> Every number this
+        model produces is a recommendation that a human being should review — especially when the
+        downstream action is automated and affects prices people pay in moments of urgency.
+      </p>
+    </div>
+
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<!-- SECTION 6 — WHEN THE MODEL BREAKS                       -->
+<!-- ═══════════════════════════════════════════════════════ -->
+<div class="section-full" id="drift">
+  <div class="section-inner">
+    <div class="section-num">06 &nbsp; When the Model Breaks</div>
+    <h2>Distribution<br>Shift</h2>
+    <div class="divider"></div>
+
+    <div class="dark-panel">
+      <div class="dark-panel-title">Six Weeks After the Concert</div>
+      <p style="margin:0; color:#cdd3d8; font-size:0.95rem; line-height:1.75;">
+        Six weeks after the concert, the world the model was trained on quietly stopped being the world
+        that existed: WWU's enrollment dropped by 1,200 students, two large apartment complexes opened
+        in the Cordata neighborhood three miles north of campus pulling residential density away from
+        the Railroad Ave corridor, and Lyft quietly re-entered the Bellingham market with a new
+        driver incentive program — three simultaneous shifts the model had no way to see, because
+        all three happened after its training data ended. The model kept producing confident Friday
+        night forecasts based on patterns that no longer held. Drivers were over-positioned near
+        campus on nights when demand had migrated north. Earnings fell. Riders in Cordata opened
+        the app, saw 18-minute ETAs, and switched to Lyft. Nobody told them why — the algorithm
+        just quietly got worse, one Friday at a time, until someone ran the numbers and noticed the
+        MAE had tripled.
+      </p>
+    </div>
+
+    <div class="callout">
+      <p>
+        Distribution shift is the silent failure mode of every deployed ML model.
+        The model doesn't crash — it just gradually stops being right.
+      </p>
+    </div>
+
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<!-- SECTION 7 — MY ANALYSIS                                 -->
+<!-- ═══════════════════════════════════════════════════════ -->
+<div class="section-full" id="reflection">
+  <div class="section-inner">
+    <div class="section-num">07 &nbsp; My Analysis</div>
+    <h2>What I Actually<br>Learned</h2>
+    <div class="divider"></div>
+
+    <!-- REFLECTION PLACEHOLDER -->
+    <div class="placeholder">
+      <div class="placeholder-inner">
+        [PASTE YOUR STEP 8 REFLECTION HERE — write it before inserting.
+
+Suggested structure (you decide your own):
+• One paragraph on what surprised you technically (e.g. how much
+  feature engineering mattered vs. model complexity)
+• One paragraph on the business/ethics dimension — the prediction-
+  decision gap, surge pricing, distribution shift
+• One paragraph on what you would do differently or add next
+  (event-size feature? retraining pipeline? confidence intervals?)
+
+Aim for 3–5 paragraphs. This is the section a recruiter will read
+most carefully — it shows whether you understand what you built
+or just ran the code.]
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<!-- FOOTER                                                   -->
+<!-- ═══════════════════════════════════════════════════════ -->
+<footer>
+  <div class="footer-left">
+    MIS 432 · AI in Business · Western Washington University
+  </div>
+  <div class="footer-right">
+    Built with Python · pandas · scikit-learn · matplotlib
+  </div>
+</footer>
+
+</body>
+</html>
